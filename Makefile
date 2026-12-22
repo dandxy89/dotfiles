@@ -46,7 +46,7 @@ check:
 	./nvim/check.sh
 
 test:
-	cd nvim && nvim --headless --cmd "set rtp^=." -l tests/test_nearest.lua
+	cd nvim && for t in tests/test_*.lua; do nvim --headless --cmd "set rtp^=." -l "$$t" || exit 1; done
 
 # Symlink nvim config, install plugins and parsers, verify.
 install-nvim:

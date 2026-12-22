@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 # Print today's date (YYYY-MM-DD); 'gendate h N' prefixes a markdown heading,
 # e.g. 'gendate h 3' -> '### 2023-03-29'
 set -euo pipefail

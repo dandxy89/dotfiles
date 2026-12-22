@@ -73,6 +73,7 @@ o.fillchars = 'fold: '
 o.diffopt = o.diffopt .. ',algorithm:histogram'
 
 vim.filetype.add({
+  extension = { lp = 'lp', mps = 'mps' },
   filename = { ['.env'] = 'dosini' },
   pattern = {
     ['%.env%..*'] = 'dosini',

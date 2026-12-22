@@ -28,6 +28,17 @@ local function ruff_action(bufnr, kind)
   end
 end
 
+-- before FormatOnSave: stylua runs with the file's directory as its cwd
+vim.api.nvim_create_autocmd('BufWritePre', {
+  group = augroup('AutoCreateDirs'),
+  callback = function()
+    local dir = vim.fn.expand('<afile>:p:h')
+    if not dir:find('://') and vim.fn.isdirectory(dir) == 0 then
+      vim.fn.mkdir(dir, 'p')
+    end
+  end,
+})
+
 vim.api.nvim_create_autocmd('BufWritePre', {
   pattern = { '*.rs', '*.py', '*.toml', '*.lp', '*.lua' },
   group = augroup('FormatOnSave'),
@@ -40,14 +51,15 @@ vim.api.nvim_create_autocmd('BufWritePre', {
       if vim.bo[ev.buf].filetype == 'lua' then
         -- ponytail: stylua is the project standard and lua_ls formatting differs; add conform.nvim if more formatters appear
         if vim.fn.executable('stylua') == 1 and vim.bo[ev.buf].modifiable then
-          local res = vim
-            .system(
-              { 'stylua', '-' },
-              { stdin = table.concat(vim.api.nvim_buf_get_lines(ev.buf, 0, -1, false), '\n') .. '\n', text = true, cwd = vim.fs.dirname(ev.file) }
-            )
-            :wait()
+          local lines = vim.api.nvim_buf_get_lines(ev.buf, 0, -1, false)
+          local path = vim.api.nvim_buf_get_name(ev.buf)
+          local cmd = { 'stylua', '--search-parent-directories', '--stdin-filepath', path, '-' }
+          local res = vim.system(cmd, { stdin = table.concat(lines, '\n') .. '\n', text = true, cwd = vim.fs.dirname(path) }):wait()
           if res.code == 0 then
-            vim.api.nvim_buf_set_lines(ev.buf, 0, -1, false, vim.split((res.stdout:gsub('\n$', '')), '\n'))
+            local formatted = vim.split((res.stdout:gsub('\n$', '')), '\n')
+            if not vim.deep_equal(lines, formatted) then -- rewriting the buffer drops marks and folds
+              vim.api.nvim_buf_set_lines(ev.buf, 0, -1, false, formatted)
+            end
           else
             vim.notify('stylua failed: ' .. (res.stderr or ''), vim.log.levels.WARN)
           end
@@ -76,16 +88,6 @@ vim.api.nvim_create_autocmd('BufWritePre', {
     local pos = vim.api.nvim_win_get_cursor(0)
     vim.cmd([[ keeppatterns %s/\s\+$//e ]])
     pcall(vim.api.nvim_win_set_cursor, 0, pos)
-  end,
-})
-
-vim.api.nvim_create_autocmd('BufWritePre', {
-  group = augroup('AutoCreateDirs'),
-  callback = function()
-    local dir = vim.fn.expand('<afile>:p:h')
-    if not dir:find('://') and vim.fn.isdirectory(dir) == 0 then
-      vim.fn.mkdir(dir, 'p')
-    end
   end,
 })
 
@@ -149,21 +151,27 @@ vim.api.nvim_create_autocmd({ 'CursorHold', 'CursorHoldI' }, {
 })
 vim.api.nvim_create_autocmd({ 'CursorMoved', 'CursorMovedI' }, {
   group = hl,
-  callback = vim.lsp.buf.clear_references,
+  callback = function() -- wrapped so registering it does not load vim.lsp.buf at startup
+    vim.lsp.buf.clear_references()
+  end,
 })
 
 vim.api.nvim_create_autocmd('LspProgress', {
   group = augroup('LspProgress'),
-  command = 'redrawstatus',
-})
-
-vim.api.nvim_create_autocmd({ 'FocusGained', 'BufEnter' }, {
-  group = augroup('Checktime'),
-  callback = function()
-    if vim.fn.getcmdwintype() == '' then
-      vim.cmd.checktime()
-    end
+  callback = function(ev)
+    local status = vim.lsp.status():match('^[^\n]*') -- always call it: this drains the message queue
+    require('statusline').progress = ev.data.params.value.kind == 'end' and '' or status
+    vim.cmd.redrawstatus()
   end,
 })
 
-require('util.deps').setup()
+-- Outdated-dependency hints; <Leader>cv picks a version to write into the spec
+vim.api.nvim_create_autocmd({ 'BufReadPost', 'BufWritePost' }, {
+  group = augroup('Deps'),
+  pattern = { 'pyproject.toml', 'Cargo.toml' },
+  callback = function(ev)
+    local deps = require('util.deps')
+    deps.refresh(ev.buf)
+    vim.keymap.set('n', '<Leader>cv', deps.versions, { buffer = ev.buf, desc = 'Pick dependency version' })
+  end,
+})

@@ -20,14 +20,14 @@ vim.api.nvim_create_autocmd('PackChanged', {
 })
 
 vim.pack.add({
-  { src = gh('saghen/blink.cmp'), name = 'blink-cmp', version = vim.version.range('*') },
-  { src = gh('saghen/blink.lib'), name = 'blink-lib' },
-  gh('mikavilpas/blink-ripgrep.nvim'),
   { src = 'https://codeberg.org/andyg/leap.nvim.git', name = 'leap.nvim' },
   { src = gh('nvim-treesitter/nvim-treesitter'), version = 'main' },
 }, { confirm = false })
 
 vim.pack.add({
+  { src = gh('saghen/blink.cmp'), name = 'blink-cmp', version = vim.version.range('*') },
+  { src = gh('saghen/blink.lib'), name = 'blink-lib' },
+  gh('mikavilpas/blink-ripgrep.nvim'),
   { src = gh('nvim-treesitter/nvim-treesitter-textobjects'), version = 'main' },
   gh('lewis6991/gitsigns.nvim'),
   gh('ibhagwan/fzf-lua'),
@@ -51,56 +51,64 @@ end
 
 vim.cmd.colorscheme('oxidefox')
 
-require('blink.cmp').setup({
-  completion = {
-    keyword = { range = 'prefix' },
-    ghost_text = { enabled = true },
-    list = { selection = { preselect = false, auto_insert = true } },
-    menu = { auto_show = true, border = 'rounded', draw = { treesitter = { 'lsp' } } },
-    documentation = {
-      auto_show = true,
-      window = { border = 'rounded' },
-      treesitter_highlighting = true,
-      auto_show_delay_ms = 150,
-    },
-    trigger = { show_on_insert_on_trigger_character = true },
-  },
-  fuzzy = { implementation = 'prefer_rust_with_warning' },
-  keymap = { preset = 'enter' },
-  signature = { enabled = true, window = { border = 'rounded' } },
-  cmdline = { enabled = false },
-  sources = {
-    default = { 'lsp', 'path', 'snippets', 'buffer', 'ripgrep' },
-    providers = {
-      ripgrep = { module = 'blink-ripgrep', name = 'Ripgrep', min_keyword_length = 3 },
-      lsp = { name = 'LSP', module = 'blink.cmp.sources.lsp', min_keyword_length = 0 },
-    },
-  },
-})
+vim.api.nvim_create_autocmd('InsertEnter', {
+  once = true,
+  callback = function()
+    vim.cmd.packadd('blink-lib')
+    vim.cmd.packadd('blink-cmp')
+    vim.cmd.packadd('blink-ripgrep.nvim')
+    require('blink.cmp').setup({
+      completion = {
+        keyword = { range = 'prefix' },
+        ghost_text = { enabled = true },
+        list = { selection = { preselect = false, auto_insert = true } },
+        menu = { auto_show = true, border = 'rounded', draw = { treesitter = { 'lsp' } } },
+        documentation = {
+          auto_show = true,
+          window = { border = 'rounded' },
+          treesitter_highlighting = true,
+          auto_show_delay_ms = 150,
+        },
+        trigger = { show_on_insert_on_trigger_character = true },
+      },
+      fuzzy = { implementation = 'prefer_rust_with_warning' },
+      keymap = { preset = 'enter' },
+      signature = { enabled = true, window = { border = 'rounded' } },
+      cmdline = { enabled = false },
+      sources = {
+        default = { 'lsp', 'path', 'snippets', 'buffer', 'ripgrep' },
+        providers = {
+          ripgrep = { module = 'blink-ripgrep', name = 'Ripgrep', min_keyword_length = 3 },
+          lsp = { name = 'LSP', module = 'blink.cmp.sources.lsp', min_keyword_length = 0 },
+        },
+      },
+    })
 
--- Failsafe: PackChanged only fires on install/update, so a copied pack dir or a failed
--- download leaves blink without its Rust fuzzy library. Retry on every startup until it loads.
--- Completion keeps working meanwhile via the Lua fallback (fuzzy.implementation above).
-vim.schedule(function()
-  if pcall(require, 'blink.cmp.fuzzy.rust') then
-    return
-  end
-  require('blink.cmp.fuzzy.download').ensure_downloaded(function(err, impl)
-    if err then
-      vim.notify(
-        'blink.cmp: Rust fuzzy library unavailable ('
-          .. tostring(err)
-          .. '); using Lua fallback.\n'
-          .. 'Fix: cd '
-          .. vim.fn.stdpath('data')
-          .. '/site/pack/core/opt/blink-cmp && cargo build --release',
-        vim.log.levels.WARN
-      )
-    elseif impl ~= 'lua' then
-      vim.notify('blink.cmp: Rust fuzzy library ready; restart Neovim.', vim.log.levels.INFO)
-    end
-  end)
-end)
+    -- Failsafe: PackChanged only fires on install/update, so a copied pack dir or a failed
+    -- download leaves blink without its Rust fuzzy library. Retry each session until it loads.
+    -- Completion keeps working meanwhile via the Lua fallback (fuzzy.implementation above).
+    vim.schedule(function()
+      if pcall(require, 'blink.cmp.fuzzy.rust') then
+        return
+      end
+      require('blink.cmp.fuzzy.download').ensure_downloaded(function(err, impl)
+        if err then
+          vim.notify(
+            'blink.cmp: Rust fuzzy library unavailable ('
+              .. tostring(err)
+              .. '); using Lua fallback.\n'
+              .. 'Fix: cd '
+              .. vim.fn.stdpath('data')
+              .. '/site/pack/core/opt/blink-cmp && cargo build --release',
+            vim.log.levels.WARN
+          )
+        elseif impl ~= 'lua' then
+          vim.notify('blink.cmp: Rust fuzzy library ready; restart Neovim.', vim.log.levels.INFO)
+        end
+      end)
+    end)
+  end,
+})
 
 vim.g.treesitter_parsers = {
   'bash',
@@ -138,7 +146,7 @@ vim.api.nvim_create_autocmd('FileType', {
 
 vim.api.nvim_create_autocmd('FileType', {
   once = true,
-  callback = function()
+  callback = vim.schedule_wrap(function()
     vim.cmd.packadd('nvim-treesitter-textobjects')
     require('nvim-treesitter-textobjects').setup({
       select = { lookahead = true, include_surrounding_whitespace = true },
@@ -177,7 +185,7 @@ vim.api.nvim_create_autocmd('FileType', {
         move[m[1]](m[2], 'textobjects')
       end, { desc = m[1]:gsub('_', ' ') .. ' ' .. m[2] })
     end
-  end,
+  end),
 })
 
 local sel_node, sel_buf ---@type TSNode?, integer?
@@ -230,9 +238,12 @@ vim.keymap.set(
   { desc = 'Shrink treesitter selection' }
 )
 
-vim.api.nvim_create_autocmd({ 'BufReadPre', 'BufNewFile' }, {
+-- Not lazy(): plugin/gitsigns.lua only calls setup() with defaults, so packadd! skips it and setup runs once.
+-- Scheduled past the first paint; setup() attaches to buffers that are already loaded.
+vim.api.nvim_create_autocmd({ 'BufReadPost', 'BufNewFile' }, {
   once = true,
-  callback = lazy('gitsigns.nvim', function()
+  callback = vim.schedule_wrap(function()
+    vim.cmd.packadd({ 'gitsigns.nvim', bang = true })
     require('gitsigns').setup({
       on_attach = function(bufnr)
         local gs = require('gitsigns')
@@ -269,10 +280,10 @@ vim.api.nvim_create_autocmd({ 'BufReadPre', 'BufNewFile' }, {
         map('n', '<Leader>gb', function()
           gs.blame_line({ full = true })
         end, 'Git blame line')
-        map('v', '<Leader>hs', function()
+        map('x', '<Leader>hs', function()
           gs.stage_hunk({ vim.fn.line('.'), vim.fn.line('v') })
         end, 'Stage hunk')
-        map('v', '<Leader>hr', function()
+        map('x', '<Leader>hr', function()
           gs.reset_hunk({ vim.fn.line('.'), vim.fn.line('v') })
         end, 'Reset hunk')
         map({ 'o', 'x' }, 'ih', ':<C-U>Gitsigns select_hunk<CR>', 'Select hunk')
@@ -423,7 +434,7 @@ vim.api.nvim_create_autocmd('FileType', {
 
 vim.api.nvim_create_autocmd({ 'BufReadPost', 'BufNewFile' }, {
   once = true,
-  callback = lazy('nvim-treesitter-context', function()
+  callback = vim.schedule_wrap(lazy('nvim-treesitter-context', function()
     require('treesitter-context').setup({ max_lines = 3 })
-  end),
+  end)),
 })

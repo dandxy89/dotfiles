@@ -3,7 +3,7 @@
 
 set -euo pipefail
 
-if [ $# -gt 0 ]; then
+if [[ $# -gt 0 ]]; then
   printf '%s' "$*" | jq -sRr '@uri'
   exit
 fi

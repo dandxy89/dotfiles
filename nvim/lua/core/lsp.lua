@@ -1,3 +1,7 @@
+-- blink's plugin file registers its completion capabilities, so load it before any server starts
+vim.cmd.packadd('blink-lib')
+vim.cmd.packadd('blink-cmp')
+
 local server_names = {} ---@type string[]
 for file in vim.fs.dir(vim.fn.stdpath('config') .. '/lsp') do
   local name = file:match('(.+)%.lua$')

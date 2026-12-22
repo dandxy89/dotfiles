@@ -33,6 +33,20 @@ local function nums(v)
   return t
 end
 
+--- Newest first. Not vim.version: it ignores a fourth component (e.g. types-requests 2.31.0.10).
+---@param a string
+---@param b string
+---@return boolean
+local function newer(a, b)
+  local x, y = nums(a), nums(b)
+  for i = 1, math.max(#x, #y) do
+    if (x[i] or 0) ~= (y[i] or 0) then
+      return (x[i] or 0) > (y[i] or 0)
+    end
+  end
+  return false
+end
+
 --- Outdated when the leading components of the spec differ from the latest
 --- (so Cargo "1.0" is current at 1.0.200, and `>=2.31` is stale at 2.32).
 ---@param spec string
@@ -181,19 +195,14 @@ local function fetch(eco, d, cb)
             versions[#versions + 1] = v
           end
         end
-        table.sort(versions, function(a, b)
-          return vim.version.gt(a, b)
-        end)
       else
         for _, v in ipairs(data.versions or {}) do
           if not v.yanked and stable(v.num) then
             versions[#versions + 1] = v.num
           end
         end
-        table.sort(versions, function(a, b)
-          return vim.version.gt(a, b)
-        end)
       end
+      table.sort(versions, newer)
       local latest = eco == 'crates' and data.crate and data.crate.max_stable_version or data.info and data.info.version or versions[1]
       if not latest then
         return cb(nil, 'no version')
@@ -254,19 +263,6 @@ function M.versions()
     end
   end
   vim.notify('no dependency on this line', vim.log.levels.WARN)
-end
-
---- Show hints and map `<leader>cv` in pyproject.toml and Cargo.toml buffers.
-function M.setup()
-  local group = vim.api.nvim_create_augroup('Deps', { clear = true })
-  vim.api.nvim_create_autocmd({ 'BufEnter', 'BufWritePost' }, {
-    group = group,
-    pattern = { 'pyproject.toml', 'Cargo.toml' },
-    callback = function(a)
-      M.refresh(a.buf)
-      vim.keymap.set('n', '<leader>cv', M.versions, { buffer = a.buf, desc = 'Pick dependency version' })
-    end,
-  })
 end
 
 return M

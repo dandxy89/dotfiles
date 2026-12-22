@@ -1,4 +1,4 @@
-local M = {}
+local M = { progress = '' } ---@type { progress: string, render: fun(): string } progress is fed by the LspProgress autocmd
 
 ---@type table<string, string>
 local icons = {
@@ -48,19 +48,19 @@ local diag = { { sev.ERROR, ' ', 'DiagnosticError' }, { sev.WARN, ' ', 'Diagnost
 ---@param text string
 ---@return string
 local function hl(group, text)
-  return '%#' .. group .. '#' .. text
+  return '%#' .. group .. '#' .. text:gsub('%%', '%%%%') -- the result is re-parsed, so a literal % must be doubled
 end
 
 --- Evaluated per window via `%{%...%}`; inactive windows get just the file name.
 ---@return string
 function M.render()
-  local win = vim.g.statusline_winid or vim.api.nvim_get_current_win()
-  local buf = vim.api.nvim_win_get_buf(win)
+  -- while drawing, the "current" window is the one being drawn; actual_curwin is the focused one
+  local buf = vim.api.nvim_get_current_buf()
   local name = vim.fn.fnamemodify(vim.api.nvim_buf_get_name(buf), ':.')
   if name == '' then
     name = '[No Name]'
   end
-  if win ~= vim.api.nvim_get_current_win() then
+  if vim.api.nvim_get_current_win() ~= tonumber(vim.g.actual_curwin) then
     return hl('StatusLineNC', ' ' .. name .. ' ')
   end
 
@@ -79,9 +79,8 @@ function M.render()
     end
   end
   parts[#parts + 1] = '%='
-  local progress = vim.lsp.status():match('^[^\n]*')
-  if progress ~= '' then
-    parts[#parts + 1] = hl('Comment', progress:sub(1, 60) .. ' ')
+  if M.progress ~= '' then
+    parts[#parts + 1] = hl('Comment', vim.fn.strcharpart(M.progress, 0, 60) .. ' ')
   end
   local counts = vim.diagnostic.count(buf)
   for _, d in ipairs(diag) do

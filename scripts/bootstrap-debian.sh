@@ -67,6 +67,9 @@ detect_sudo() {
   fi
 }
 
+# sudo resets the environment, so set DEBIAN_FRONTEND on its far side.
+apt_install() { ${SUDO} env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq "$@"; }
+
 detect_arch() {
   case "$(uname -m)" in
     x86_64 | amd64) NVIM_ARCH="x86_64" ;;
@@ -98,9 +101,9 @@ preflight() {
 resolve_repo() {
   header "1. Dotfiles repository"
   local script_dir
-  script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+  script_dir="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")/.." 2>/dev/null && pwd)" || script_dir=""
 
-  if [[ -f "${script_dir}/nvim/init.lua" ]]; then
+  if [[ -n "${script_dir}" && -f "${script_dir}/nvim/init.lua" ]]; then
     DOTFILES_DIR="${script_dir}"
     pass "running from existing checkout: ${DOTFILES_DIR}"
     return
@@ -117,7 +120,7 @@ resolve_repo() {
   if ! command -v git &>/dev/null || ! command -v curl &>/dev/null; then
     info "installing git/curl to fetch the repository …"
     ${SUDO} apt-get update -qq
-    DEBIAN_FRONTEND=noninteractive ${SUDO} apt-get install -y -qq git curl ca-certificates
+    apt_install git curl ca-certificates
   fi
 
   info "cloning ${REPO_URL} -> ${DEFAULT_CLONE_DIR}"
@@ -133,7 +136,7 @@ install_apt_packages() {
   info "apt-get update …"
   ${SUDO} apt-get update -qq
   info "installing: ${pkgs[*]}"
-  DEBIAN_FRONTEND=noninteractive ${SUDO} apt-get install -y -qq "${pkgs[@]}"
+  apt_install "${pkgs[@]}"
   pass "apt packages installed"
 
   # Debian renames these binaries; the nvim config calls `bat` and `fd` directly.
@@ -195,7 +198,7 @@ install_nvim() {
 build_nvim_from_source() {
   info "falling back to building Neovim from source (several minutes) …"
   info "installing build deps: ninja-build gettext cmake"
-  if ! DEBIAN_FRONTEND=noninteractive ${SUDO} apt-get install -y -qq ninja-build gettext cmake; then
+  if ! apt_install ninja-build gettext cmake; then
     fail "could not install Neovim build dependencies"
     return
   fi
@@ -375,7 +378,7 @@ install_language_servers() {
   # Node-based servers. A user-owned npm prefix keeps this out of sudo's way.
   if ! command -v npm &>/dev/null; then
     info "installing nodejs + npm (five language servers ship only on npm)"
-    DEBIAN_FRONTEND=noninteractive ${SUDO} apt-get install -y -qq nodejs npm
+    apt_install nodejs npm
   fi
   if command -v npm &>/dev/null; then
     npm config set prefix "${HOME}/.local" >/dev/null
@@ -461,8 +464,8 @@ install_marksman() {
   # The .NET single-file build needs ICU at runtime; without it marksman aborts on start.
   if ! /usr/local/bin/marksman --version &>/dev/null; then
     warn "marksman will not start; installing libicu and retrying"
-    DEBIAN_FRONTEND=noninteractive ${SUDO} apt-get install -y -qq libicu-dev ||
-      DEBIAN_FRONTEND=noninteractive ${SUDO} apt-get install -y -qq "$(apt-cache search --names-only '^libicu[0-9]+$' | awk 'NR==1{print $1}')"
+    apt_install libicu-dev ||
+      apt_install "$(apt-cache search --names-only '^libicu[0-9]+$' | awk 'NR==1{print $1}')"
   fi
   if /usr/local/bin/marksman --version &>/dev/null; then
     pass "marksman installed: $(/usr/local/bin/marksman --version 2>/dev/null | head -1)"

@@ -1,26 +1,14 @@
-local cmd = vim.api.nvim_command
-
-cmd('highlight clear')
+vim.cmd('highlight clear')
 if vim.fn.exists('syntax_on') == 1 then
-  cmd('syntax reset')
+  vim.cmd('syntax reset')
 end
 
 vim.g.colors_name = 'oxidefox'
 
----@class oxidefox.Hl
----@field fg? string
----@field bg? string
----@field gui? string
----@field sp? string
-
 ---@param group string
----@param opts oxidefox.Hl
+---@param opts vim.api.keyset.highlight
 local function hi(group, opts)
-  local gui = opts.gui or 'NONE'
-  local sp = opts.sp or 'NONE'
-  local fg = opts.fg or 'NONE'
-  local bg = opts.bg or 'NONE'
-  cmd(string.format('highlight %s guifg=%s guibg=%s gui=%s guisp=%s', group, fg, bg, gui, sp))
+  vim.api.nvim_set_hl(0, group, opts)
 end
 
 local palette = {
@@ -87,20 +75,20 @@ hi('Search', { bg = palette.sel1 })
 hi('IncSearch', { bg = palette.sel1 })
 
 hi('Pmenu', { bg = palette.black })
-hi('PmenuSel', { bg = palette.sel0, gui = 'bold' })
+hi('PmenuSel', { bg = palette.sel0, bold = true, blend = 0 })
 
-hi('MatchParen', { fg = palette.orange, gui = 'bold' })
-hi('CursorLineNr', { fg = palette.orange, gui = 'bold' })
+hi('MatchParen', { fg = palette.orange, bold = true })
+hi('CursorLineNr', { fg = palette.orange, bold = true })
 hi('StatusLine', { fg = '#DDDDDD', bg = '#333333' })
 hi('StatusLineNC', { fg = '#AAAAAA', bg = '#111111' })
 hi('StatusLineTerm', { fg = '#DDDDDD', bg = '#333333' })
 hi('StatusLineTermNC', { fg = '#AAAAAA', bg = '#111111' })
 
-hi('MoreMsg', { fg = palette.blue, gui = 'bold' })
-hi('Title', { fg = palette.blue, gui = 'bold' })
-hi('Question', { fg = palette.blue, gui = 'bold' })
+hi('MoreMsg', { fg = palette.blue, bold = true })
+hi('Title', { fg = palette.blue, bold = true })
+hi('Question', { fg = palette.blue, bold = true })
 hi('QuickFixLine', { fg = palette.white })
-hi('WarningMsg', { fg = palette.orange, gui = 'bold' })
+hi('WarningMsg', { fg = palette.orange, bold = true })
 
 hi('Directory', { fg = palette.blue })
 hi('Special', { fg = palette.blue })
@@ -133,7 +121,7 @@ hi('Operator', { fg = syntax.operator })
 
 hi('SpecialKey', { fg = palette.comment })
 
-hi('Todo', { fg = syntax.comment, gui = 'bold,italic' })
+hi('Todo', { fg = syntax.comment, bold = true, italic = true })
 
 -- Diagnostics
 hi('DiagnosticError', { fg = diag.error })
@@ -148,15 +136,15 @@ hi('DiagnosticVirtualTextInfo', { fg = diag.info, bg = diag_bg.info })
 hi('DiagnosticVirtualTextHint', { fg = diag.hint, bg = diag_bg.hint })
 hi('DiagnosticVirtualTextOk', { fg = diag.ok, bg = diag_bg.ok })
 
-hi('DiagnosticUnderlineError', { sp = diag.error, gui = 'undercurl' })
-hi('SpellBad', { sp = diag.error, gui = 'undercurl' })
-hi('DiagnosticUnderlineWarn', { sp = diag.warn, gui = 'undercurl' })
-hi('SpellCap', { sp = diag.warn, gui = 'undercurl' })
-hi('DiagnosticUnderlineInfo', { sp = diag.info, gui = 'undercurl' })
-hi('SpellLocal', { sp = diag.info, gui = 'undercurl' })
-hi('DiagnosticUnderlineHint', { sp = diag.hint, gui = 'undercurl' })
-hi('SpellRare', { sp = diag.hint, gui = 'undercurl' })
-hi('DiagnosticUnderlineOk', { sp = diag.ok, gui = 'undercurl' })
+hi('DiagnosticUnderlineError', { sp = diag.error, undercurl = true })
+hi('SpellBad', { sp = diag.error, undercurl = true })
+hi('DiagnosticUnderlineWarn', { sp = diag.warn, undercurl = true })
+hi('SpellCap', { sp = diag.warn, undercurl = true })
+hi('DiagnosticUnderlineInfo', { sp = diag.info, undercurl = true })
+hi('SpellLocal', { sp = diag.info, undercurl = true })
+hi('DiagnosticUnderlineHint', { sp = diag.hint, undercurl = true })
+hi('SpellRare', { sp = diag.hint, undercurl = true })
+hi('DiagnosticUnderlineOk', { sp = diag.ok, undercurl = true })
 
 -- LSP and treesitter
 hi('@constructor', {})
@@ -173,7 +161,7 @@ hi('@lsp.type.macro', { fg = palette.red })
 hi('@function.macro', { fg = palette.red })
 hi('@module.builtin', { fg = palette.red })
 hi('@string.special', { fg = palette.blue })
-hi('@string.special.url', { fg = palette.cyan, gui = 'italic,underline' })
+hi('@string.special.url', { fg = palette.cyan, italic = true, underline = true })
 hi('@character', { fg = syntax.string })
 hi('@character.special', { fg = palette.cyan })
 hi('@type.builtin', { fg = palette.blue })
@@ -183,14 +171,14 @@ hi('@keyword.import', { fg = palette.pink })
 hi('@keyword.operator', { fg = syntax.operator })
 hi('@punctuation.delimiter', { fg = syntax.operator })
 hi('@punctuation.bracket', { fg = syntax.operator })
-hi('@markup.strong', { fg = palette.red, gui = 'bold' })
-hi('@markup.heading', { fg = palette.blue, gui = 'bold' })
+hi('@markup.strong', { fg = palette.red, bold = true })
+hi('@markup.heading', { fg = palette.blue, bold = true })
 hi('@markup.quote', { fg = palette.lgray })
 hi('@markup.math', { fg = palette.blue })
-hi('@markup.link', { fg = palette.magenta, gui = 'bold' })
+hi('@markup.link', { fg = palette.magenta, bold = true })
 hi('@markup.link.label', { fg = palette.blue })
-hi('@markup.link.url', { fg = palette.cyan, gui = 'underline,italic' })
-hi('@markup.raw', { fg = palette.cyan, gui = 'italic' })
+hi('@markup.link.url', { fg = palette.cyan, underline = true, italic = true })
+hi('@markup.raw', { fg = palette.cyan, italic = true })
 hi('@markup.raw.block', { fg = palette.pink })
 hi('@markup.list', { fg = palette.cyan })
 hi('@markup.list.checked', { fg = palette.green })
@@ -200,5 +188,5 @@ hi('@diff.minus', { fg = palette.red })
 hi('@diff.delta', { fg = palette.turq })
 hi('@tag', { fg = syntax.keyword })
 hi('@tag.builtin', { fg = palette.blue })
-hi('@tag.attribute', { fg = palette.blue, gui = 'italic' })
+hi('@tag.attribute', { fg = palette.blue, italic = true })
 hi('@tag.delimiter', { fg = palette.cyan })

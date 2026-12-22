@@ -38,7 +38,8 @@ local function run(cmd)
     vim.api.nvim_win_close(win, true)
   end
   local from = vim.api.nvim_get_current_win()
-  vim.cmd('botright 15split | terminal ' .. cmd)
+  vim.cmd('botright 15split')
+  vim.api.nvim_cmd({ cmd = 'terminal', args = { cmd }, magic = { file = false, bar = false } }, {})
   win = vim.api.nvim_get_current_win()
   vim.api.nvim_set_current_win(from)
 end
@@ -67,9 +68,11 @@ function M.run(kind)
       vim.notify('No test function under the cursor', vim.log.levels.WARN)
       return
     end
-    cmd = cmd:gsub('%%s', name)
+    cmd = cmd:gsub('%%s', vim.fn.shellescape(name))
   end
-  run((cmd:gsub('%%f', vim.fn.expand('%:.'))))
+  run((cmd:gsub('%%f', function()
+    return vim.fn.shellescape(vim.fn.expand('%:.'))
+  end)))
 end
 
 return M

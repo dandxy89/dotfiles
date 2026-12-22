@@ -31,7 +31,6 @@ FAILED=0
 DOTFILES_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 NVIM_SRC="${DOTFILES_DIR}/nvim"
 NVIM_CFG="${XDG_CONFIG_HOME:-${HOME}/.config}/nvim"
-NVIM_DATA="$(nvim --headless -c "lua io.write(vim.fn.stdpath('data'))" -c qa 2>/dev/null || true)"
 
 # nvim exits 0 even when the Lua throws; turn an error into a non-zero exit.
 nvim_lua() {
@@ -40,7 +39,7 @@ nvim_lua() {
 
 require_nvim() {
   if ! command -v nvim &>/dev/null; then
-    fail "nvim not found on PATH — install Neovim 0.12+ first (nightly for vim.hl.hl_op)"
+    fail "nvim not found on PATH — install Neovim 0.13+ (nightly) first"
     exit 1
   fi
   local ver
@@ -86,6 +85,7 @@ setup_symlink() {
     fi
   elif [[ -e "${NVIM_CFG}" ]]; then
     warn "${NVIM_CFG} exists but is not a symlink"
+    local answer
     read -rp "  Backup and replace? [y/N] " answer
     if [[ "${answer}" =~ ^[Yy]$ ]]; then
       mv "${NVIM_CFG}" "${NVIM_CFG}.bak.$(date +%Y%m%d_%H%M%S)"
@@ -153,7 +153,10 @@ clean_nvim() {
   header "Clean — remove config symlink and plugin/parser/cache state (undo and ShaDa are kept)"
 
   # ponytail: parser dir is nvim-treesitter's default (site/parser); undo/ShaDa/history are never touched
-  local data="${NVIM_DATA:-${XDG_DATA_HOME:-${HOME}/.local/share}/nvim}"
+  # -u NONE: loading the config here would reinstall the very plugins being removed
+  local data d answer
+  data="$(nvim -u NONE --headless -c "lua io.write(vim.fn.stdpath('data'))" -c qa 2>/dev/null || true)"
+  data="${data:-${XDG_DATA_HOME:-${HOME}/.local/share}/nvim}"
   local dirs=(
     "${data}/site/pack"
     "${data}/site/parser"
@@ -201,9 +204,9 @@ verify_nvim_startup() {
   header "2. Neovim startup (no errors)"
   local log
   log=$(nvim --headless -c "qa" 2>&1 || true)
-  if echo "${log}" | grep -qiE '^\s*E[0-9]{3}:|Error|error detected'; then
+  if grep -qiE '^\s*E[0-9]{3}:|Error|error detected' <<<"${log}"; then
     fail "startup errors detected:"
-    echo "${log}" | grep -iE 'E[0-9]{3}:|Error' | head -10 | sed 's/^/     /'
+    grep -iE -m 10 'E[0-9]{3}:|Error' <<<"${log}" | sed 's/^/     /'
   else
     pass "clean startup"
   fi
@@ -250,7 +253,7 @@ verify_lsp_binaries() {
   check_binary "shfmt" "shfmt (bashls formatting)"
 
   if command -v rustup &>/dev/null; then
-    if rustup run stable rust-analyzer --version &>/dev/null 2>&1; then
+    if rustup run stable rust-analyzer --version &>/dev/null; then
       pass "rust-analyzer via rustup stable"
     else
       warn "rustup found but 'rustup run stable rust-analyzer' failed"
@@ -283,13 +286,13 @@ verify_open_file() {
         end, 3000)" 2>&1 || true)
   rm -rf "${tmpdir}"
 
-  if echo "${out}" | grep -q 'ts=true'; then
+  if grep -q 'ts=true' <<<"${out}"; then
     pass "treesitter parser active for ${lang}"
   else
     warn "could not confirm treesitter for ${lang} (LSP attach may need a project root)"
   fi
   local lsp_info
-  lsp_info=$(echo "${out}" | grep 'lsp=' | sed 's/.*lsp=//')
+  lsp_info=$(sed -n 's/.*lsp=//p' <<<"${out}")
   if [[ -n "${lsp_info}" ]]; then
     pass "LSP clients attached: ${lsp_info}"
   else

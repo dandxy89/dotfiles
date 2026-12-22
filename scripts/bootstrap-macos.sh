@@ -85,6 +85,7 @@ preflight() {
 
 install_brew() {
   header "1. Homebrew"
+  local b
   if ! command -v brew &>/dev/null; then
     for b in /opt/homebrew/bin/brew /usr/local/bin/brew; do
       [[ -x "${b}" ]] && eval "$("${b}" shellenv)" && break

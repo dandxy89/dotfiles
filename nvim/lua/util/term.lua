@@ -19,7 +19,7 @@ function M.toggle(cmd, layout)
   if buf and vim.api.nvim_buf_is_valid(buf) then
     vim.api.nvim_win_set_buf(0, buf)
   else
-    vim.cmd.terminal(cmd)
+    vim.api.nvim_cmd({ cmd = 'terminal', args = { cmd }, magic = { file = false, bar = false } }, {}) -- no %/# expansion in paths
     bufs[cmd] = vim.api.nvim_get_current_buf()
     vim.bo.buflisted = false
     if layout == 'tab' then

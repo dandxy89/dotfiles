@@ -8,4 +8,6 @@ export VIMRUNTIME
 luacheck .
 stylua --check .
 lua-language-server --check . --checklevel=Hint
-nvim --headless --cmd "set rtp^=." -l tests/test_nearest.lua
+for t in tests/test_*.lua; do
+  nvim --headless --cmd "set rtp^=." -l "$t"
+done
